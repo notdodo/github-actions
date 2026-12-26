@@ -163,7 +163,7 @@ class GitHubHelper:
         target_sha = os.environ.get("GITHUB_SHA", fallback_sha)
         try:
             commit = self.repo.get_commit(target_sha)
-        except (GithubException, ValueError):
+        except GithubException, ValueError:
             commit = default_commit_list[0]
         self._last_commit_cache = self._to_commit_resource(commit)
         return self._last_commit_cache

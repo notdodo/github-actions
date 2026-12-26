@@ -14,6 +14,20 @@ updates:
       actions-deps:
         patterns:
           - "*"
+  - package-ecosystem: docker
+    directory: /auto-tagger
+    schedule:
+      interval: monthly
+      time: "12:00"
+    commit-message:
+      prefix: "[#patch]"
+      include: scope
+    groups:
+      auto-tagger-docker:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 7
   - package-ecosystem: uv
     directory: /auto-tagger
     versioning-strategy: increase

@@ -5,7 +5,7 @@ description = "A GitHub Action to automatically bump and/or create tags upon pus
 authors = [
     { name = "notdodo", email = "6991986+notdodo@users.noreply.github.com" },
 ]
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 readme = "README.md"
 dependencies = ["pygithub>=2.11.0", "semver>=3.2.2"]
 

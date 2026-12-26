@@ -3,11 +3,13 @@
 # ruff: noqa: S101
 
 from datetime import UTC, datetime
-
-import pytest
+from typing import TYPE_CHECKING
 
 from configuration import Configuration
 from github_resources import BumpStrategy, Commit
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_configuration_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
