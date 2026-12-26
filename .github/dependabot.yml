@@ -14,8 +14,9 @@ updates:
       actions-deps:
         patterns:
           - "*"
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /auto-tagger
+    versioning-strategy: increase
     schedule:
       interval: monthly
       time: "12:00"
@@ -25,8 +26,7 @@ updates:
       include: scope
     groups:
       auto-tagger:
-        dependency-type: "production"
-      auto-tagger-dev:
-        dependency-type: "development"
+        patterns:
+          - "*"
     cooldown:
       default-days: 7
