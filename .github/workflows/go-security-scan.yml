@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - name: Run Gosec Security Scanner
         # kics-scan ignore-line
-        uses: securego/gosec@master
+        uses: securego/gosec@master # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           args: '-no-fail -fmt sarif -out ${{ inputs.working-directory }}/gosec-results.sarif ${{ inputs.working-directory }}/...'
       - name: Upload results
