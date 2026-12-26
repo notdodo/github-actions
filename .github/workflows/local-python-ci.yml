@@ -40,7 +40,7 @@ jobs:
       registry: ghcr.io
       working-directory: ./auto-tagger
       egress-policy-allowlist: >
-        dl-cdn.alpinelinux.org:443
+        cdn.alpinelinux.org:443
         pypi.org:443
         files.pythonhosted.org:443
     secrets:
