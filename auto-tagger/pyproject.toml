@@ -5,16 +5,16 @@ description = "A GitHub Action to automatically bump and/or create tags upon pus
 authors = [
     { name = "notdodo", email = "6991986+notdodo@users.noreply.github.com" },
 ]
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 readme = "README.md"
-dependencies = ["pygithub>=2.9.0", "semver>=3.0.4"]
+dependencies = ["pygithub>=2.11.0", "semver>=3.2.2"]
 
 [dependency-groups]
 dev = [
-    "mypy[faster-cache]>=1.20.0",
-    "ruff>=0.15.9",
-    "pydantic>=2.12.5",
-    "pytest>=9.0.3",
+    "mypy[faster-cache]>=2.5.0",
+    "ruff>=0.17.8",
+    "pydantic>=2.14.4",
+    "pytest>=9.2.0",
 ]
 
 [tool.uv]
@@ -31,7 +31,7 @@ output-format = "github"
 fixable = ["ALL"]
 unfixable = []
 select = ["ALL"]
-ignore = ["D2", "D4", "ANN", "COM812", "ISC001", "ERA001", "PLR0913", "T201"]
+ignore = ["D2", "D4", "ANN", "COM812", "CPY001", "ISC001", "ERA001", "PLR0913", "T201"]
 
 [tool.ruff.format]
 docstring-code-format = true

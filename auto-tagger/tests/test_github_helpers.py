@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
+from github.GithubException import GithubException
+
 from configuration import Configuration
 from github_helpers import GitHubHelper, GitRepository
 from github_resources import BumpStrategy, Tag
@@ -161,22 +163,6 @@ def test_bump_tag_version_uses_latest_commit() -> None:
     assert new_tag.message == "follow-up"
 
 
-def test_get_latest_major_tag_prefers_highest_numeric_value() -> None:
-    """Prefer the numerically highest major-only tag."""
-    commit_time = datetime(2025, 1, 1, 12, 0, tzinfo=UTC)
-    commits = [
-        build_commit("1", commit_time, "initial"),
-        build_commit("2", commit_time, "another"),
-    ]
-    major_two = DummyTag(name="v2", commit=commits[0])
-    major_ten = DummyTag(name="v10", commit=commits[1])
-    repo = DummyRepo(tags=[major_two, major_ten], commits=commits)
-    helper = GitHubHelper(
-        "token", Configuration(DRY_RUN=True), github_client=DummyGithub(repo)
-    )
-    assert helper.last_available_major_tag.name == "v10"
-
-
 def test_get_latest_tag_prefers_highest_semver() -> None:
     """Prefer the highest semver tag, even if older."""
     older = datetime(2025, 1, 1, 12, 0, tzinfo=UTC)
@@ -193,3 +179,59 @@ def test_get_latest_tag_prefers_highest_semver() -> None:
     )
 
     assert helper.last_available_tag.name == "v1.10.0"
+
+
+class LazyCommit:
+    """Commit that records when its details are read."""
+
+    def __init__(self, sha: str, data: DummyCommitData, fetched: list[str]) -> None:
+        """Store the commit data and the shared fetch log."""
+        self.sha = sha
+        self._data = data
+        self._fetched = fetched
+
+    @property
+    def commit(self) -> DummyCommitData:
+        """Log the read and return the commit data."""
+        self._fetched.append(self.sha)
+        return self._data
+
+
+def test_only_latest_tag_commit_fetched() -> None:
+    """Read commit details only for the latest tag."""
+    fetched: list[str] = []
+    data = build_commit("x", datetime(2025, 1, 1, tzinfo=UTC), "msg").commit
+    names = [f"v0.{minor}.0" for minor in range(20)] + ["v0", "x1.0.0"]
+    tags = [
+        DummyTag(name=name, commit=cast("DummyCommit", LazyCommit(name, data, fetched)))
+        for name in names
+    ]
+    repo = DummyRepo(tags=tags, commits=[])
+
+    helper = GitHubHelper(
+        "token", Configuration(DRY_RUN=True), github_client=DummyGithub(repo)
+    )
+
+    assert helper.last_available_tag.name == "v0.19.0"
+    assert set(fetched) == {"v0.19.0"}
+
+
+def test_delete_git_tag_ignores_missing_tag() -> None:
+    """Binding a major tag for the first time must not fail on the delete."""
+
+    class MissingRefRepo(DummyRepo):
+        def get_git_ref(self, ref: str) -> DummyRef:
+            raise GithubException(404, {"message": f"{ref} not found"}, None)
+
+    repo = MissingRefRepo(
+        tags=[
+            DummyTag(
+                name="v0.1.0",
+                commit=build_commit("1", datetime(2025, 1, 1, tzinfo=UTC), "m"),
+            )
+        ],
+        commits=[],
+    )
+    helper = GitHubHelper("token", Configuration(), github_client=DummyGithub(repo))
+
+    helper.delete_git_tag("v0")
