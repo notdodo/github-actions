@@ -42,9 +42,11 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: 10
 
 jobs:
-  build:
+  build-and-test:
+    name: Build and test
     runs-on: ${{ inputs.runs-on }}
     permissions:
       contents: read
@@ -68,49 +70,22 @@ jobs:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
-          components: rustfmt
           toolchain: ${{ inputs.rust-version }}
           cache-workspaces: |-
             ${{ inputs.working-directory }}
-      - name: Check formatting
-        run: cargo fmt -- --check
+          # PRs restore the default branch cache but don't save their own (avoids cache eviction)
+          cache-save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
       - name: Build
-        run: cargo build --verbose --release
-
-  tests:
-    runs-on: ${{ inputs.runs-on }}
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: ${{ inputs.working-directory }}
-    steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          disable-sudo-and-containers: ${{ inputs.disable-sudo }}
-          egress-policy: block
-          allowed-endpoints: >
-            api.github.com:443
-            github.com:443
-            index.crates.io:443
-            static.crates.io:443
-            static.rust-lang.org:443
-            ${{ inputs.egress-policy-allowlist }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-        with:
-          toolchain: ${{ inputs.rust-version }}
-          cache-workspaces: |-
-            ${{ inputs.working-directory }}
-      - name: Run tests
+        run: cargo test --verbose --no-run
+      - name: Test
         run: cargo test --verbose
 
-  clippy:
+  lint:
+    name: Format and clippy
     runs-on: ${{ inputs.runs-on }}
     permissions:
       contents: read
+      checks: write
       security-events: write
     defaults:
       run:
@@ -122,11 +97,13 @@ jobs:
           egress-policy: block
           allowed-endpoints: >
             api.github.com:443
+            crates.io:443
             github.com:443
             index.crates.io:443
+            objects.githubusercontent.com:443
             raw.githubusercontent.com:443
             release-assets.githubusercontent.com:443
-            static.crates.io:443  
+            static.crates.io:443
             static.rust-lang.org:443
             ${{ inputs.egress-policy-allowlist }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,38 +111,49 @@ jobs:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
-          components: clippy
+          components: clippy, rustfmt
           toolchain: ${{ inputs.rust-version }}
           cache-workspaces: |-
             ${{ inputs.working-directory }}
-      - run: cargo install --locked cargo-make clippy-sarif sarif-fmt
+          cache-save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Install SARIF tools
+        # prebuilt binaries instead of compiling them on every run
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
+        with:
+          tool: clippy-sarif,sarif-fmt
       - name: Run clippy
-        run: >
-          cargo make --profile gha clippy
-          | clippy-sarif
-          | tee clippy-results.sarif
-          | sarif-fmt
+        # lint levels are configured by the project ([lints] in Cargo.toml or clippy.toml)
+        run: |
+          cargo clippy --all-targets --all-features --message-format=json \
+            | clippy-sarif \
+            | tee clippy-results.sarif \
+            | sarif-fmt
       - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        if: ${{ !cancelled() && hashFiles(format('{0}/clippy-results.sarif', inputs.working-directory)) != '' }}
       - name: Run reviewdog
+        if: ${{ !cancelled() && hashFiles(format('{0}/clippy-results.sarif', inputs.working-directory)) != '' }}
         continue-on-error: true
         env:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo -n "$(cat ./clippy-results.sarif)" | reviewdog -reporter=github-check -f=sarif -level=warning -diff="git diff FETCH_HEAD"
+          reviewdog -reporter=github-check -f=sarif -level=warning -diff="git diff FETCH_HEAD" < ./clippy-results.sarif
       - name: Upload results
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 #  v4.39.6
         with:
           sarif_file: ${{ inputs.working-directory }}/clippy-results.sarif
           category: sast
-        if: ${{ inputs.upload-sarif }}
+        if: ${{ !cancelled() && inputs.upload-sarif && hashFiles(format('{0}/clippy-results.sarif', inputs.working-directory)) != '' }}
 
   build-and-deploy:
+    name: Build and deploy Lambda
     if: ${{ inputs.build-lambda || inputs.deploy-lambda }}
     runs-on: ${{ inputs.runs-on }}
     permissions:
       contents: read
       id-token: write
-    needs: [build, tests, clippy]
+    needs: [build-and-test, lint]
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -179,16 +167,17 @@ jobs:
             fs.liujiacai.net:443
             github.com:443
             index.crates.io:443
-            lambda.eu-west-1.amazonaws.com:443
+            lambda.${{ inputs.aws-region }}.amazonaws.com:443
             objects.githubusercontent.com:443
             pkg.earth:443
             pkg.machengine.org:443
+            release-assets.githubusercontent.com:443
             static.crates.io:443
             static.rust-lang.org:443
-            sts.eu-west-1.amazonaws.com:443
+            sts.${{ inputs.aws-region }}.amazonaws.com:443
             zig-mirror.tsimnet.eu:443
             zig.chainsafe.dev:443
-            zig.karearl.com:443,
+            zig.karearl.com:443
             zig.linus.dev:443
             zig.mirror.mschae23.de:443
             zig.nekos.space:443
@@ -199,7 +188,6 @@ jobs:
             ziglang.org:443
             zigmirror.com:443
             zigmirror.hryx.net:443
-            zigmirror.nesovic.dev
             zigmirror.nesovic.dev:443
             ${{ inputs.egress-policy-allowlist }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -220,24 +208,24 @@ jobs:
           toolchain: ${{ inputs.rust-version }}
           cache-workspaces: |-
             ${{ inputs.working-directory }}
-      - run: cargo install cargo-lambda
+          cache-save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Install cargo-lambda
+        # prebuilt binary instead of compiling it on every run
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
+        with:
+          tool: cargo-lambda
       - name: Build Lambda
-        if: ${{ inputs.build-lambda || inputs.deploy-lambda }}
         env:
           ARCH: ${{ inputs.lambda-arch }}
         run: |
-          if [ "${ARCH}" = "arm64" ]; then
-            cargo lambda build --verbose --release --arm64
-          else
-            cargo lambda build --verbose --release
-          fi
+          case "${ARCH}" in
+            arm64) cargo lambda build --release --arm64 ;;
+            x86_64) cargo lambda build --release --x86-64 ;;
+            *) echo "::error::Invalid lambda-arch '${ARCH}': use x86_64 or arm64"; exit 1 ;;
+          esac
       - name: Deploy Lambda
+        if: ${{ inputs.deploy-lambda }}
         env:
           BINARY_NAME: ${{ inputs.binary-name }}
-        if: ${{ inputs.deploy-lambda }}
         run: |
-          if [ -z "${BINARY_NAME}" ]; then
-            cargo lambda deploy
-          else
-            cargo lambda deploy --binary-name "${BINARY_NAME}"
-          fi
+          cargo lambda deploy ${BINARY_NAME:+--binary-name "$BINARY_NAME"}
