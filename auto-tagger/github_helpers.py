@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import os
 from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
@@ -95,14 +96,6 @@ class GitHubClient(Protocol):
         """Return a typed repository instance."""
 
 
-def _parse_major_version(version_str: str) -> int | None:
-    """Convert a major-only tag value to an int if it is strictly numeric."""
-    try:
-        return int(version_str)
-    except ValueError:
-        return None
-
-
 class GitHubHelper:
     """PyGitHub support class."""
 
@@ -119,19 +112,16 @@ class GitHubHelper:
             raise ValueError(message)
         self.config = config
         self.github_client: GitHubClient = cast(
-            "GitHubClient", github_client or Github(self.token)
+            "GitHubClient", github_client or Github(self.token, per_page=100)
         )
         self.repo: GitRepository = self.github_client.get_repo(self.config.REPOSITORY)
         self._last_commit_cache: Commit | None = None
         self.last_available_tag: Tag = self.get_latest_tag()
-        self.last_available_major_tag: Tag = self.get_latest_major_tag()
 
     def bump_tag_version(self, strategy: BumpStrategy, tag: Tag) -> Tag:
         """Create a new Tag resource with the increased version number."""
         new_tag = copy.deepcopy(tag)
-        current_version = Version.parse(
-            tag.name.removeprefix(self.config.PREFIX).removesuffix(self.config.SUFFIX)
-        )
+        current_version = Version.parse(self.config.tag_version(tag.name))
         new_version = current_version
         if strategy == BumpStrategy.MAJOR:
             new_version = current_version.bump_major()
@@ -140,7 +130,7 @@ class GitHubHelper:
         elif strategy == BumpStrategy.PATCH:
             new_version = current_version.bump_patch()
 
-        new_tag.name = f"{self.config.PREFIX}{new_version}{self.config.SUFFIX}"
+        new_tag.name = self.config.tag_name(new_version)
         last_commit = self.get_last_commit()
         new_tag.commit = os.environ.get("GITHUB_SHA", last_commit.sha)
         new_tag.message = last_commit.message
@@ -180,40 +170,30 @@ class GitHubHelper:
 
     def get_latest_tag(self) -> Tag:
         """Get the latest semver tag matching prefix and suffix on the repository (e.g. v0.2.1)."""
-        matching_tags: list[tuple[Version, Tag]] = []
+        semver_tags: list[tuple[Version, GitTagPayload]] = []
         for tag in self.repo.get_tags():
             name = tag.name
             if not name.startswith(self.config.PREFIX) or not name.endswith(
                 self.config.SUFFIX
             ):
                 continue
-            version_str = name.removeprefix(self.config.PREFIX).removesuffix(
-                self.config.SUFFIX
-            )
-            if not VersionInfo.is_valid(version_str):
-                continue
-            version = Version.parse(version_str)
-            matching_tags.append(
-                (
-                    version,
-                    Tag(
-                        name=name,
-                        commit=tag.commit.sha,
-                        message=tag.commit.commit.message,
-                        date=tag.commit.commit.author.date,
-                    ),
-                )
-            )
+            version_str = self.config.tag_version(name)
+            if VersionInfo.is_valid(version_str):
+                semver_tags.append((Version.parse(version_str), tag))
 
-        if matching_tags:
-            _, latest_tag = max(
-                matching_tags, key=lambda candidate: (candidate[0], candidate[1].date)
+        if semver_tags:
+            _, latest = max(semver_tags, key=lambda value: value[0])
+            commit = self._to_commit_resource(latest.commit)
+            return Tag(
+                name=latest.name,
+                commit=commit.sha,
+                message=commit.message,
+                date=commit.date,
             )
-            return latest_tag
 
         last_commit = self.get_last_commit()
         default_tag = Tag(
-            name=f"{self.config.PREFIX}0.0.0{self.config.SUFFIX}",
+            name=self.config.tag_name("0.0.0"),
             commit=last_commit.sha,
             message=last_commit.message,
             date=last_commit.date,
@@ -221,52 +201,6 @@ class GitHubHelper:
         if not self.config.DRY_RUN:
             self.create_git_tag(default_tag)
         return default_tag
-
-    def get_latest_major_tag(self) -> Tag:
-        """Get the latest major-only tag matching prefix and suffix on the repository (e.g. v1)."""
-        valid_tags: list[tuple[int, Tag]] = []
-        for tag in self.repo.get_tags():
-            name = tag.name
-            if not (
-                name.startswith(self.config.PREFIX)
-                and name.endswith(self.config.SUFFIX)
-            ):
-                continue
-            version_str = name.removeprefix(self.config.PREFIX).removesuffix(
-                self.config.SUFFIX
-            )
-            if VersionInfo.is_valid(version_str):
-                continue
-            major = _parse_major_version(version_str)
-            if major is None:
-                continue
-            valid_tags.append(
-                (
-                    major,
-                    Tag(
-                        name=name,
-                        commit=tag.commit.sha,
-                        message=tag.commit.commit.message,
-                        date=tag.commit.commit.author.date,
-                    ),
-                )
-            )
-
-        if valid_tags:
-            _, latest_tag = max(valid_tags, key=lambda value: value[0])
-            return latest_tag
-
-        last_commit = self.get_last_commit()
-        default_tag_name = f"{self.config.PREFIX}0{self.config.SUFFIX}"
-        initial_tag = Tag(
-            name=default_tag_name,
-            commit=last_commit.sha,
-            message=last_commit.message,
-            date=last_commit.date,
-        )
-        if not self.config.DRY_RUN:
-            self.create_git_tag(initial_tag)
-        return initial_tag
 
     def create_git_tag(self, tag: Tag) -> None:
         """Create a new tag on the repository bound to a specific commit."""
@@ -296,8 +230,11 @@ class GitHubHelper:
         """Delete a tag on the repository (no-op in dry-run)."""
         if self.config.DRY_RUN:
             return
-        ref = self.repo.get_git_ref(f"tags/{tag_name}")
-        ref.delete()
+        try:
+            self.repo.get_git_ref(f"tags/{tag_name}").delete()
+        except GithubException as error:
+            if error.status != HTTPStatus.NOT_FOUND:
+                raise
 
     @staticmethod
     def _to_commit_resource(commit: GitCommitPayload) -> Commit:

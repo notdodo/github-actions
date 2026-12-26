@@ -10,7 +10,7 @@ from semver import Version
 
 from configuration import Configuration, ConfigurationError
 from github_helpers import GitHubHelper
-from github_resources import BumpStrategy
+from github_resources import BumpStrategy, Tag
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -58,28 +58,14 @@ def run(
     github.create_git_tag(new_tag)
 
     if config.BIND_TO_MAJOR:
-        last_commit = github.get_last_commit()
-        last_major_tag = github.last_available_major_tag
-        last_major_tag.commit = env.get("GITHUB_SHA", last_commit.sha)
-        last_major_tag.message = last_commit.message
-
-        if bump_strategy is not BumpStrategy.MAJOR:
-            github.delete_git_tag(last_major_tag.name)
-            logger.info(
-                "Binding major tag %s to latest commit: %s",
-                last_major_tag.name,
-                last_major_tag.commit,
-            )
-            github.create_git_tag(last_major_tag)
-            return 0
-
-        version_str = new_tag.name.removeprefix(config.PREFIX).removesuffix(
-            config.SUFFIX
+        major_tag = Tag(
+            name=config.tag_name(Version.parse(config.tag_version(new_tag.name)).major),
+            commit=new_tag.commit,
+            message=new_tag.message,
         )
-        major_version = Version.parse(version_str).major
-        last_major_tag.name = f"{config.PREFIX}{major_version}{config.SUFFIX}"
-        logger.info("Creating new major tag %s", last_major_tag.name)
-        github.create_git_tag(last_major_tag)
+        logger.info("Binding major tag %s to %s", major_tag.name, major_tag.commit)
+        github.delete_git_tag(major_tag.name)
+        github.create_git_tag(major_tag)
 
     return 0
 

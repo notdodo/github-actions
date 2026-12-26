@@ -118,6 +118,14 @@ class Configuration:
                 return strategy
         return self.DEFAULT_BUMP_STRATEGY
 
+    def tag_name(self, version: object) -> str:
+        """Build a tag name from a version (e.g. 1.2.3 -> v1.2.3)."""
+        return f"{self.PREFIX}{version}{self.SUFFIX}"
+
+    def tag_version(self, name: str) -> str:
+        """Strip prefix and suffix from a tag name (e.g. v1.2.3 -> 1.2.3)."""
+        return name.removeprefix(self.PREFIX).removesuffix(self.SUFFIX)
+
     @property
     def commit_path_filter(self) -> str | None:
         """Return a path filter suitable for GitHub API, or None for the whole repo."""
