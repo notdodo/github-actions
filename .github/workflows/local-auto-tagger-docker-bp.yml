@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'auto-tagger-v[0-9]+.[0-9]+.[0-9]+'
+  # tags created by the auto-tag workflow (GITHUB_TOKEN) don't trigger push events
+  workflow_dispatch:
 
 jobs:
   build-push-docker-image:

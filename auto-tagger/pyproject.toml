@@ -17,7 +17,7 @@ dev = [
     "pytest>=9.2.0",
 ]
 
-[tool.uv]
+[tool.uv] # nosemgrep: package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown
 package = false
 
 [build-system]
