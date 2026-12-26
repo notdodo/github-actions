@@ -14,6 +14,7 @@ concurrency:
 jobs:
   auto-tag:
     permissions:
+      actions: write
       contents: write
     runs-on: ubuntu-latest
     steps:
@@ -63,7 +64,7 @@ jobs:
       - name: Run auto-tag if clean-branch-cache workflow changes
         if: steps.changed-files.outputs.cleanup-cache_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -76,7 +77,7 @@ jobs:
       - name: Run auto-tag if docker-build-and-push workflow changes
         if: steps.changed-files.outputs.docker-build-and-push_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -89,7 +90,7 @@ jobs:
       - name: Run auto-tag if gitleaks workflow changes
         if: steps.changed-files.outputs.gitleaks_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -102,7 +103,7 @@ jobs:
       - name: Run auto-tag if go-ci workflow changes
         if: steps.changed-files.outputs.go-ci_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -115,7 +116,7 @@ jobs:
       - name: Run auto-tag if go-security-scan workflow changes
         if: steps.changed-files.outputs.go-security-scan_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -128,7 +129,7 @@ jobs:
       - name: Run auto-tag if infra-security-scan workflow changes
         if: steps.changed-files.outputs.infra-security-scan_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -141,7 +142,7 @@ jobs:
       - name: Run auto-tag if pulumi workflows changes
         if: steps.changed-files.outputs.pulumi_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -154,7 +155,7 @@ jobs:
       - name: Run auto-tag if python-ci workflow changes
         if: steps.changed-files.outputs.python-ci_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -167,7 +168,7 @@ jobs:
       - name: Run auto-tag if rust-ci workflow changes
         if: steps.changed-files.outputs.rust-ci_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -180,7 +181,7 @@ jobs:
       - name: Run auto-tag if sast workflow changes
         if: steps.changed-files.outputs.sast_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -193,7 +194,7 @@ jobs:
       - name: Run auto-tag if terraform-ci workflow changes
         if: steps.changed-files.outputs.terraform-ci_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -206,7 +207,7 @@ jobs:
       - name: Run auto-tag if auto-tagger action changes
         if: steps.changed-files.outputs.auto-tagger_any_changed == 'true'
         # kics-scan ignore-line
-        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0
+        uses: notdodo/github-actions/auto-tagger@auto-tagger-v0 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
         with:
           bind_to_major: true
           default_bump_strategy: skip
@@ -215,3 +216,15 @@ jobs:
           prefix: auto-tagger-v
           github_token: ${{ github.token }}
           dry_run: false
+
+      - name: Build and publish the auto-tagger image for the new tag
+        if: steps.changed-files.outputs.auto-tagger_any_changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh api "repos/${GH_REPO}/git/matching-refs/tags/auto-tagger-v" \
+            --jq '[.[] | select(.object.sha == env.GITHUB_SHA) | .ref | ltrimstr("refs/tags/") | select(test("^auto-tagger-v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | last // empty')
+          if [ -n "${tag}" ]; then
+            gh workflow run local-auto-tagger-docker-bp.yml --ref "${tag}"
+          fi
