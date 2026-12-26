@@ -151,7 +151,7 @@ jobs:
           annotations: ${{ steps.metadata.outputs.annotations }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          context: ./${{ inputs.working-directory }}
+          context: ${{ inputs.working-directory }}
           file: ${{ inputs.working-directory }}/${{ inputs.dockerfile }}
           labels: ${{ steps.metadata.outputs.labels }}
           platforms: ${{ inputs.platforms }}
@@ -165,7 +165,7 @@ jobs:
         with:
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          context: ./${{ inputs.working-directory }}
+          context: ${{ inputs.working-directory }}
           file: ${{ inputs.working-directory }}/${{ inputs.dockerfile }}
           platforms: ${{ inputs.platforms }}
           load: true
@@ -225,7 +225,7 @@ jobs:
         run: |
           cosign sign "${IMAGE_REF}"
           cosign verify \
-            --certificate-identity-regexp '^https://github.com/notdodo/github-actions/.github/workflows/docker-build-and-push.yml@refs/tags/docker-build-and-push-v[0-9]+$' \
+            --certificate-identity-regexp '^https://github\.com/notdodo/github-actions/\.github/workflows/docker-build-and-push\.yml@(refs/tags/docker-build-and-push-v[0-9]+(\.[0-9]+\.[0-9]+)?|[0-9a-f]{40})$' \
             --certificate-oidc-issuer "${CERT_OIDC_ISSUER}" "${IMAGE_REF}"
       - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
         if: inputs.scan-image

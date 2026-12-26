@@ -79,7 +79,7 @@ jobs:
           restore-keys: terraform-providers-
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
       - name: Sops Binary Installer
-        uses: mdgreenwald/mozilla-sops-action@36084c8eb2760327f525f18d162283efbca60b7d
+        uses: mdgreenwald/mozilla-sops-action@36084c8eb2760327f525f18d162283efbca60b7d # v2.1.3
       - name: Decrypt Secrets
         env:
           SOPS_AGE_KEY: ${{ secrets.sops-age-key }}
@@ -167,7 +167,7 @@ jobs:
           restore-keys: terraform-providers-
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
       - name: Sops Binary Installer
-        uses: mdgreenwald/mozilla-sops-action@36084c8eb2760327f525f18d162283efbca60b7d
+        uses: mdgreenwald/mozilla-sops-action@36084c8eb2760327f525f18d162283efbca60b7d # v2.1.3
       - name: Decrypt Secrets
         env:
           SOPS_AGE_KEY: ${{ secrets.sops-age-key }}
@@ -182,16 +182,10 @@ jobs:
         id: plan
         run: |
           terraform plan -no-color -input=false | tee plan.txt
-          {
-            echo "plan<<EOF"
-            cat plan.txt
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
         continue-on-error: true
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         if: github.event_name == 'pull_request'
         env:
-          PLAN: '${{ steps.plan.outputs.plan }}'
           ACTOR: '${{ github.actor }}'
           EVENT: '${{ github.event_name }}'
           WORKDIR: '${{ inputs.working-directory }}'
@@ -199,7 +193,16 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const { PLAN, ACTOR, EVENT, WORKDIR, OUTCOME } = process.env;
+            const fs = require('fs');
+            const path = require('path');
+            const { ACTOR, EVENT, WORKDIR, OUTCOME } = process.env;
+            // GitHub comments are limited to 65536 characters: keep the tail of the plan (the summary)
+            const MAX_PLAN_LENGTH = 60000;
+            const planFile = path.join(WORKDIR, 'plan.txt');
+            let plan = fs.existsSync(planFile) ? fs.readFileSync(planFile, 'utf8') : 'Plan output not available.';
+            if (plan.length > MAX_PLAN_LENGTH) {
+                plan = `... (truncated, see the workflow logs for the full plan)\n${plan.slice(-MAX_PLAN_LENGTH)}`;
+            }
             const { data: comments } = await github.rest.issues.listComments({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -214,7 +217,7 @@ jobs:
             <details><summary>Show Plan</summary>
 
             \`\`\`\n
-            ${process.env.PLAN}
+            ${plan}
             \`\`\`
 
             </details>
@@ -222,14 +225,14 @@ jobs:
             *Pusher: @${ACTOR}, Action: \`${EVENT}\`, Working Directory: \`${WORKDIR}\`*`;
 
             if (botComment) {
-                github.rest.issues.updateComment({
+                await github.rest.issues.updateComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 comment_id: botComment.id,
                 body: output
                 })
             } else {
-                github.rest.issues.createComment({
+                await github.rest.issues.createComment({
                 issue_number: context.issue.number,
                 owner: context.repo.owner,
                 repo: context.repo.repo,
