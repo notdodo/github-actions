@@ -120,6 +120,7 @@ jobs:
             api.github.com:443
             codeload.github.com:443
             docker-images-prod.*.r2.cloudflarestorage.com:443
+            docker-images-prod.s3.dualstack.*.amazonaws.com:443
             ghcr.io:443
             github.com:443
             mirror.gcr.io:443
