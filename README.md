@@ -41,6 +41,12 @@ To increase a specific semver include in any of the commit messages:
 
 If no special string is used the default is `[#skip]`.
 
+## Failing on findings
+
+The scanning workflows (`docker-build-and-push`, `go-security-scan`, `infra-security-scan`, `rust-ci`, `sast`, `terraform-ci`) upload their SARIF results to code scanning first, then annotate the run with reviewdog.
+The `fail-level` input (`none`, `any`, `info`, `warning`, `error`; default `error`) fails the job when reviewdog finds results at or above that level, so the job can be used as a required status check in a ruleset.
+Use `fail-level: none` to report findings without failing the job.
+
 ## Usage examples
 
 ### Clean up cache
@@ -112,7 +118,7 @@ jobs:
 
 ### Go Security Scan
 
-Required permissions: `contents: read`, `pull-requests: write`, `checks: write`, `security-events: write`.
+Required permissions: `contents: read`, `security-events: write`.
 
 ```yaml
 name: Go Security Scan
@@ -123,8 +129,6 @@ jobs:
   gosec:
     permissions:
       contents: read
-      pull-requests: write
-      checks: write
       security-events: write
     uses: notdodo/github-actions/.github/workflows/go-security-scan.yml@go-sec-v0
 ```
@@ -286,7 +290,7 @@ jobs:
 
 ### Rust CI
 
-Required permissions: `contents: read`, `checks: write`, `security-events: write` (plus `id-token: write` for Lambda deploys).
+Required permissions: `contents: read`, `security-events: write` (plus `id-token: write` for Lambda deploys).
 
 Runs two parallel jobs:
 
@@ -320,7 +324,6 @@ on:
 jobs:
   rust-ci:
     permissions:
-      checks: write
       contents: read
       id-token: write
       security-events: write

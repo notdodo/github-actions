@@ -12,6 +12,10 @@ on:
       enable-comments:
         type: boolean
         default: true
+      fail-level:
+        type: string
+        description: 'Fail the job when reviewdog finds results at or above this level: none, any, info, warning, error'
+        default: 'error'
       runs-on:
         type: string
         default: 'ubuntu-latest'
@@ -110,16 +114,21 @@ jobs:
           uvx zizmor --format sarif . > zizmor_results.sarif
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
-      - name: Run reviewdog
-        continue-on-error: true
-        env:
-          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo -n "$(cat ./zizmor_results.sarif)" | reviewdog -reporter=github-check -f=sarif -level=warning -diff="git diff FETCH_HEAD"
       - name: Upload SARIF file
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c #  v4.39.7
+        if: ${{ !cancelled() && inputs.upload-sarif && hashFiles('zizmor_results.sarif') != '' }}
         with:
           sarif_file: zizmor_results.sarif
           category: github-actions
-        if: ${{ inputs.upload-sarif }}
+      - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        if: ${{ !cancelled() && hashFiles('zizmor_results.sarif') != '' }}
+      - name: Run reviewdog
+        if: ${{ !cancelled() && hashFiles('zizmor_results.sarif') != '' }}
+        env:
+          FAIL_LEVEL: ${{ inputs.fail-level }}
+        run: |
+          case "${FAIL_LEVEL}" in
+            none|any|info|warning|error) ;;
+            *) echo "::error::Invalid fail-level '${FAIL_LEVEL}': use none, any, info, warning or error"; exit 1 ;;
+          esac
+          reviewdog -reporter=github-annotations -filter-mode=nofilter -fail-level="${FAIL_LEVEL}" -f=sarif -level=warning < ./zizmor_results.sarif
